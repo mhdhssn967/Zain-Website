@@ -39,7 +39,7 @@ export default function ProductModal({ product, onClose }) {
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm transition-opacity duration-300 ${
+      className={`fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm transition-opacity duration-300 ${
         isClosing ? 'opacity-0' : 'opacity-100'
       }`}
       onClick={handleClose}
@@ -47,7 +47,7 @@ export default function ProductModal({ product, onClose }) {
       <div
         className={`${
           isClosing ? 'animate-slide-down' : 'animate-slide-up'
-        } bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl grid sm:grid-cols-2 relative`}
+        } bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[85vh] overflow-y-auto shadow-2xl grid sm:grid-cols-2 relative`}
         onClick={(e) => e.stopPropagation()}
       >
         <button
