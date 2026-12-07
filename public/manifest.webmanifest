@@ -1,0 +1,24 @@
+{
+  "name": "Zain — Pure Food Products",
+  "short_name": "Zain",
+  "description": "100% pure cold-pressed coconut oil, traditional flours, and authentic spices.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#1E4D2B",
+  "background_color": "#FAFAF8",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
