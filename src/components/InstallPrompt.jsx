@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { X, Download, Share } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import logo from '../assets/logo.png';
+import icon from '../assets/icon.webp';
 
 export default function InstallPrompt() {
   const { pathname } = useLocation();
@@ -37,7 +37,7 @@ export default function InstallPrompt() {
     <div className="fixed bottom-4 inset-x-4 sm:left-auto sm:right-6 sm:max-w-sm z-50 animate-slide-up">
       <div className="bg-white rounded-2xl border border-stone-200 shadow-2xl p-4 flex items-start gap-3">
         <img
-          src={logo}
+          src={icon}
           alt="Zain"
           className="w-11 h-11 rounded-xl object-contain bg-[#FAFAF8] border border-stone-100 p-1 shrink-0"
         />

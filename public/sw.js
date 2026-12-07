@@ -3,7 +3,7 @@ const CACHE_NAME = 'zain-pwa-v1';
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/', '/logo.png']))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/', '/icon.webp']))
   );
 });
 
