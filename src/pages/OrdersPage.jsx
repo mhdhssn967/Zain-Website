@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import Swal from 'sweetalert2';
 import {
   Package,
   ArrowLeft,
@@ -8,17 +9,47 @@ import {
   MapPin,
   Phone,
   ShoppingBag,
+  Trash2,
 } from 'lucide-react';
 import { useStore, ORDER_STEPS } from '../store/useStore';
 
 export default function OrdersPage() {
-  const orders = useStore((s) => s.orders);
+  const user = useStore((s) => s.user);
+  const allOrders = useStore((s) => s.orders);
   const subscribeOrders = useStore((s) => s.subscribeOrders);
+  const deleteOrder = useStore((s) => s.deleteOrder);
 
   useEffect(() => {
-    const unsub = subscribeOrders();
+    if (!user?.id) return;
+    const unsub = subscribeOrders(user.id);
     return () => unsub?.();
-  }, [subscribeOrders]);
+  }, [user?.id, subscribeOrders]);
+
+  const orders = user?.id
+    ? allOrders.filter((o) => o.userId === user.id)
+    : [];
+
+  const handleDeleteOrder = async (order) => {
+    const res = await Swal.fire({
+      title: 'Cancel & Delete Order?',
+      text: `Are you sure you want to cancel order ${order.id}?`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Yes, cancel order',
+    });
+    if (res.isConfirmed) {
+      await deleteOrder(order.id);
+      Swal.fire({
+        icon: 'success',
+        title: 'Order Cancelled',
+        text: `Order ${order.id} has been removed.`,
+        confirmButtonColor: '#1E4D2B',
+        timer: 1800,
+      });
+    }
+  };
 
   return (
     <section className="pt-24 pb-16 sm:pt-28 sm:pb-24 min-h-[75vh] bg-[#FAFAF8]">
@@ -96,13 +127,26 @@ export default function OrdersPage() {
                         {new Date(order.createdAt).toLocaleString()}
                       </p>
                     </div>
-                    <div className="text-right">
-                      <p className="text-base font-extrabold text-[#1E4D2B]">
-                        ₹{order.totalAmount ?? 0}
-                      </p>
-                      <p className="text-[11px] font-semibold text-stone-500">
-                        {order.paymentMethod || 'Cash on Delivery'}
-                      </p>
+                    <div className="flex items-center gap-3">
+                      <div className="text-right">
+                        <p className="text-base font-extrabold text-[#1E4D2B]">
+                          ₹{order.totalAmount ?? 0}
+                        </p>
+                        <p className="text-[11px] font-semibold text-stone-500">
+                          {order.paymentMethod || 'Cash on Delivery'}
+                        </p>
+                      </div>
+                      {order.statusIndex < 3 && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteOrder(order)}
+                          aria-label="Cancel order"
+                          className="p-2 rounded-full text-red-500 hover:bg-red-50 transition-colors"
+                          title="Cancel Order"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
 

@@ -55,7 +55,8 @@ function AnimatedRoutes() {
         <Route path="/cart" element={<CartPage />} />
         <Route path="/orders" element={<OrdersPage />} />
         <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/admin" element={<Navigate to="/admin/inventory" replace />} />
+        <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+        <Route path="/admin/dashboard" element={<AdminPage />} />
         <Route path="/admin/inventory" element={<AdminPage />} />
         <Route path="/admin/orders" element={<AdminPage />} />
         <Route path="/admin/users" element={<AdminPage />} />

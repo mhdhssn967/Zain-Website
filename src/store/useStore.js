@@ -9,6 +9,7 @@ import {
   deleteDoc,
   orderBy,
   query,
+  where,
   onSnapshot,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -58,11 +59,11 @@ export const useStore = create(
         }
       },
 
-      createAccount: async ({ name, phone, address }) => {
+      createAccount: async ({ uid, name, email, phone, address }) => {
         const newUser = {
-          id: `USR-${Date.now()}`,
+          id: uid || `USR-${Date.now()}`,
           name,
-          email: '',
+          email: email || '',
           phone,
           address,
           provider: 'account',
@@ -210,13 +211,17 @@ export const useStore = create(
       clearCart: () => set({ cart: [] }),
 
       // Orders
-      subscribeOrders: () => {
+      subscribeOrders: (userId) => {
         try {
-          const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
+          const q = userId
+            ? query(collection(db, 'orders'), where('userId', '==', userId))
+            : query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
           return onSnapshot(
             q,
             (snap) => {
-              const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+              const list = snap.docs
+                .map((d) => ({ id: d.id, ...d.data() }))
+                .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
               set({ orders: list });
             },
             (err) => console.warn('Firestore subscribeOrders skipped:', err.message)
@@ -241,7 +246,7 @@ export const useStore = create(
       },
 
       placeOrder: async (customer) => {
-        const { cart } = get();
+        const { cart, user } = get();
         if (cart.length === 0) return null;
 
         const totalAmount = cart.reduce(
@@ -251,6 +256,7 @@ export const useStore = create(
 
         const newOrder = {
           id: `ZAIN-${Math.floor(1000 + Math.random() * 9000)}`,
+          userId: user?.id || '',
           createdAt: new Date().toISOString(),
           statusIndex: 0,
           status: ORDER_STEPS[0],
@@ -295,6 +301,17 @@ export const useStore = create(
           });
         } catch (err) {
           console.warn('Firestore setOrderStatus skipped:', err.message);
+        }
+      },
+
+      deleteOrder: async (orderId) => {
+        set((state) => ({
+          orders: state.orders.filter((order) => order.id !== orderId),
+        }));
+        try {
+          await deleteDoc(doc(db, 'orders', orderId));
+        } catch (err) {
+          console.warn('Firestore deleteOrder skipped:', err.message);
         }
       },
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import Swal from 'sweetalert2';
 import {
   Plus,
   Minus,
@@ -38,6 +39,17 @@ export default function CartPage() {
 
   const handlePlaceOrder = async (e) => {
     e.preventDefault();
+    const res = await Swal.fire({
+      title: 'Confirm Order?',
+      text: `Place Cash on Delivery order for ₹${totalAmount}?`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#1E4D2B',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Yes, Place Order',
+    });
+    if (!res.isConfirmed) return;
+
     const order = await placeOrder({
       name: customerName,
       phone: customerPhone,

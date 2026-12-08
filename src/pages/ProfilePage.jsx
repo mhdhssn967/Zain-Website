@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { signInAnonymously } from 'firebase/auth';
+import {
+  signInWithPopup,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+} from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, googleProvider, db } from '../lib/firebase';
 import {
   User,
   Phone,
@@ -30,21 +36,57 @@ export default function ProfilePage() {
 
   // Form fields
   const [name, setName] = useState(user?.name || '');
+  const [email, setEmail] = useState(user?.email || '');
+  const [password, setPassword] = useState('');
   const [phone, setPhone] = useState(user?.phone || '');
   const [address, setAddress] = useState(user?.address || '');
+  const [authError, setAuthError] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [savedMsg, setSavedMsg] = useState(false);
 
-  const handleGoogleStart = () => {
-    setGoogleUser({ name: 'Zain Customer', email: 'customer@gmail.com' });
-    setPhone('');
-    setAddress('');
-    setAuthStep('google-details');
+  const handleEmailLogin = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email, password);
+      const userDoc = await getDoc(doc(db, 'users', cred.user.uid));
+      const data = userDoc.exists() ? userDoc.data() : {};
+      await loginWithGoogle({
+        uid: cred.user.uid,
+        name: data.name || cred.user.displayName || 'Zain Customer',
+        email: cred.user.email || email,
+        phone: data.phone || '',
+        address: data.address || '',
+      });
+      if (redirect) {
+        navigate(redirect);
+      }
+    } catch (err) {
+      setAuthError(err.message);
+    }
   };
 
-  const handleGoogleComplete = (e) => {
+  const handleGoogleStart = async () => {
+    setAuthError('');
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      setGoogleUser({
+        uid: result.user.uid,
+        name: result.user.displayName || 'Zain Customer',
+        email: result.user.email || '',
+      });
+      setPhone('');
+      setAddress('');
+      setAuthStep('google-details');
+    } catch (err) {
+      setAuthError(err.message);
+    }
+  };
+
+  const handleGoogleComplete = async (e) => {
     e.preventDefault();
-    loginWithGoogle({
+    await loginWithGoogle({
+      uid: googleUser.uid,
       name: googleUser.name,
       email: googleUser.email,
       phone,
@@ -57,14 +99,21 @@ export default function ProfilePage() {
 
   const handleCreateAccount = async (e) => {
     e.preventDefault();
+    setAuthError('');
     try {
-      await signInAnonymously(auth);
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      await createAccount({
+        uid: cred.user.uid,
+        name,
+        email,
+        phone,
+        address,
+      });
+      if (redirect) {
+        navigate(redirect);
+      }
     } catch (err) {
-      console.warn('Anonymous auth skipped:', err.message);
-    }
-    await createAccount({ name, phone, address });
-    if (redirect) {
-      navigate(redirect);
+      setAuthError(err.message);
     }
   };
 
@@ -260,7 +309,59 @@ export default function ProfilePage() {
             </div>
 
             {authStep === 'choose' && (
-              <div className="space-y-3">
+              <div className="space-y-4">
+                {authError && (
+                  <p className="text-xs text-red-600 bg-red-50 rounded-xl p-2.5">
+                    {authError}
+                  </p>
+                )}
+
+                <form onSubmit={handleEmailLogin} className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-600 mb-1">
+                      Email
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E4D2B]/20 focus:border-[#1E4D2B]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-600 mb-1">
+                      Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E4D2B]/20 focus:border-[#1E4D2B]"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="w-full py-3.5 rounded-full bg-[#1E4D2B] text-white text-sm font-bold hover:bg-[#15381F] transition-colors shadow-md"
+                  >
+                    Sign In
+                  </button>
+                </form>
+
+                <div className="relative py-1">
+                  <div className="absolute inset-0 flex items-center">
+                    <div className="w-full border-t border-stone-200" />
+                  </div>
+                  <div className="relative flex justify-center text-xs">
+                    <span className="px-3 bg-white text-stone-400 font-semibold">
+                      OR
+                    </span>
+                  </div>
+                </div>
+
                 <button
                   type="button"
                   onClick={handleGoogleStart}
@@ -359,6 +460,11 @@ export default function ProfilePage() {
 
             {authStep === 'create-account' && (
               <form onSubmit={handleCreateAccount} className="space-y-4">
+                {authError && (
+                  <p className="text-xs text-red-600 bg-red-50 rounded-xl p-2.5">
+                    {authError}
+                  </p>
+                )}
                 <div>
                   <label className="block text-xs font-semibold text-stone-600 mb-1">
                     Full Name
@@ -369,6 +475,33 @@ export default function ProfilePage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your full name"
+                    className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E4D2B]/20 focus:border-[#1E4D2B]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-600 mb-1">
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E4D2B]/20 focus:border-[#1E4D2B]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-600 mb-1">
+                    Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Minimum 6 characters"
                     className="w-full px-4 py-2.5 rounded-xl border border-stone-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E4D2B]/20 focus:border-[#1E4D2B]"
                   />
                 </div>

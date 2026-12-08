@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import {
@@ -23,6 +23,9 @@ import {
   Lock,
   MessageSquare,
   Mail,
+  LayoutDashboard,
+  ArrowRight,
+  Bell,
 } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
@@ -95,7 +98,9 @@ export default function AdminPage() {
       ? 'users'
       : pathname.includes('/admin/messages')
         ? 'messages'
-        : 'inventory';
+        : pathname.includes('/admin/inventory')
+          ? 'inventory'
+          : 'dashboard';
 
   const products = useStore((s) => s.products);
   const fetchProducts = useStore((s) => s.fetchProducts);
@@ -112,6 +117,53 @@ export default function AdminPage() {
 
   const messages = useStore((s) => s.messages);
   const subscribeMessages = useStore((s) => s.subscribeMessages);
+
+  const [notifPermission, setNotifPermission] = useState(
+    typeof Notification !== 'undefined' ? Notification.permission : 'default'
+  );
+  const prevOrderCountRef = useRef(null);
+
+  const requestNotifPermission = async () => {
+    if (typeof Notification === 'undefined') return;
+    const perm = await Notification.requestPermission();
+    setNotifPermission(perm);
+  };
+
+  useEffect(() => {
+    if (!isAdminVerified || typeof Notification === 'undefined') return;
+    if (Notification.permission === 'default') {
+      Notification.requestPermission().then((perm) => {
+        setNotifPermission(perm);
+      });
+    }
+  }, [isAdminVerified]);
+
+  useEffect(() => {
+    if (!isAdminVerified) return;
+    if (prevOrderCountRef.current === null) {
+      prevOrderCountRef.current = orders.length;
+      return;
+    }
+    if (orders.length > prevOrderCountRef.current) {
+      const latest = orders[0];
+      if (notifPermission === 'granted') {
+        new Notification(`New Order: ${latest.id}`, {
+          body: `${latest.customer?.name || 'Customer'} • ₹${latest.totalAmount ?? 0}`,
+          icon: '/icon.webp',
+        });
+      }
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'info',
+        title: `New Order ${latest.id}!`,
+        text: `${latest.customer?.name || 'Customer'} • ₹${latest.totalAmount ?? 0}`,
+        showConfirmButton: false,
+        timer: 4000,
+      });
+    }
+    prevOrderCountRef.current = orders.length;
+  }, [orders, isAdminVerified, notifPermission]);
 
   useEffect(() => {
     if (!isAdminVerified) return;
@@ -419,28 +471,45 @@ export default function AdminPage() {
               </h1>
             </div>
           </div>
-          {canInstall && (
-            <button
-              type="button"
-              onClick={installApp}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F2B705] text-[#1E4D2B] text-xs sm:text-sm font-bold hover:brightness-95 transition-all shadow-sm"
-            >
-              <Download className="w-4 h-4" />
-              <span>Install Admin App</span>
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {notifPermission !== 'granted' && typeof Notification !== 'undefined' && (
+              <button
+                type="button"
+                onClick={requestNotifPermission}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-stone-200 text-stone-700 text-xs sm:text-sm font-semibold hover:border-[#1E4D2B]/40 hover:text-[#1E4D2B] shadow-sm transition-all"
+              >
+                <Bell className="w-4 h-4 text-[#1E4D2B]" />
+                <span className="hidden sm:inline">Enable Alerts</span>
+              </button>
+            )}
+            {canInstall && (
+              <button
+                type="button"
+                onClick={installApp}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F2B705] text-[#1E4D2B] text-xs sm:text-sm font-bold hover:brightness-95 transition-all shadow-sm"
+              >
+                <Download className="w-4 h-4" />
+                <span>Install Admin App</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Slide-Over Side Panel */}
-        {sidebarOpen && (
-          <div
-            className="fixed inset-0 z-50 flex bg-black/50 backdrop-blur-sm"
-            onClick={() => setSidebarOpen(false)}
+        <div
+          className={`fixed inset-0 z-[60] flex bg-black/50 backdrop-blur-sm transition-opacity duration-300 ${
+            sidebarOpen
+              ? 'opacity-100 pointer-events-auto'
+              : 'opacity-0 pointer-events-none'
+          }`}
+          onClick={() => setSidebarOpen(false)}
+        >
+          <aside
+            className={`w-72 bg-white h-full shadow-2xl p-6 flex flex-col justify-between transform transition-transform duration-300 ease-out ${
+              sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+            }`}
+            onClick={(e) => e.stopPropagation()}
           >
-            <aside
-              className="w-72 bg-white h-full shadow-2xl p-6 flex flex-col justify-between"
-              onClick={(e) => e.stopPropagation()}
-            >
               <div>
                 <div className="flex items-center justify-between pb-5 border-b border-stone-100">
                   <div>
@@ -462,6 +531,22 @@ export default function AdminPage() {
                 </div>
 
                 <nav className="mt-6 space-y-2">
+                  <NavLink
+                    to="/admin/dashboard"
+                    onClick={() => setSidebarOpen(false)}
+                    className={({ isActive }) =>
+                      `flex items-center justify-between px-4 py-3 rounded-2xl text-sm font-semibold transition-colors ${isActive
+                        ? 'bg-[#1E4D2B] text-white'
+                        : 'text-stone-700 hover:bg-stone-100'
+                      }`
+                    }
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <LayoutDashboard className="w-4 h-4" />
+                      Dashboard
+                    </span>
+                  </NavLink>
+
                   <NavLink
                     to="/admin/inventory"
                     onClick={() => setSidebarOpen(false)}
@@ -532,6 +617,122 @@ export default function AdminPage() {
                 </nav>
               </div>
             </aside>
+          </div>
+
+        {/* DASHBOARD TAB */}
+        {activeTab === 'dashboard' && (
+          <div className="space-y-8">
+            {/* Compact Pastel KPI Pills */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-50 border border-emerald-200/70 text-emerald-900">
+                <span className="text-xs font-semibold">Total Products</span>
+                <span className="text-sm font-extrabold">{products.length}</span>
+              </div>
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-50 border border-amber-200/70 text-amber-900">
+                <span className="text-xs font-semibold">Total Orders</span>
+                <span className="text-sm font-extrabold">{orders.length}</span>
+              </div>
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-sky-50 border border-sky-200/70 text-sky-900">
+                <span className="text-xs font-semibold">Orders This Week</span>
+                <span className="text-sm font-extrabold">
+                  {
+                    orders.filter(
+                      (o) =>
+                        Date.now() - new Date(o.createdAt).getTime() <=
+                        7 * 24 * 60 * 60 * 1000
+                    ).length
+                  }
+                </span>
+              </div>
+            </div>
+
+            {/* Recent Orders (Latest 4) */}
+            <div className="bg-white rounded-3xl border border-stone-200/80 p-6 shadow-sm">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-extrabold text-stone-900">
+                  Recent Orders
+                </h2>
+                <NavLink
+                  to="/admin/orders"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1E4D2B] hover:underline"
+                >
+                  View All Orders
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </NavLink>
+              </div>
+              {orders.length === 0 ? (
+                <p className="text-sm text-stone-500 py-4">No orders yet.</p>
+              ) : (
+                <div className="divide-y divide-stone-100">
+                  {orders.slice(0, 4).map((order) => (
+                    <div
+                      key={order.id}
+                      className="py-3 flex items-center justify-between gap-4"
+                    >
+                      <div>
+                        <p className="text-sm font-bold text-stone-900">
+                          {order.id} • {order.customer?.name}
+                        </p>
+                        <p className="text-xs text-stone-500">
+                          {new Date(order.createdAt).toLocaleString()}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-extrabold text-[#1E4D2B]">
+                          ₹{order.totalAmount ?? 0}
+                        </p>
+                        <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#F2B705]/20 text-[#1E4D2B] text-[11px] font-bold">
+                          {order.status}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Inventory Preview (5-6 Products) */}
+            <div className="bg-white rounded-3xl border border-stone-200/80 p-6 shadow-sm">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-extrabold text-stone-900">
+                  Inventory
+                </h2>
+                <NavLink
+                  to="/admin/inventory"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1E4D2B] text-white text-xs font-bold hover:bg-[#15381F] transition-colors"
+                >
+                  Manage Inventory
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </NavLink>
+              </div>
+              {products.length === 0 ? (
+                <p className="text-sm text-stone-500 py-4">No products listed.</p>
+              ) : (
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {products.slice(0, 6).map((product) => (
+                    <div
+                      key={product.id}
+                      className="flex items-center gap-3 p-3 rounded-2xl bg-[#FAFAF8] border border-stone-200/60"
+                    >
+                      <img
+                        src={product.image}
+                        alt={product.name}
+                        className="w-12 h-12 rounded-xl object-cover shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-stone-900 truncate">
+                          {product.name}
+                        </p>
+                        <p className="text-xs text-stone-500">
+                          ₹{product.price ?? 0} •{' '}
+                          {product.inStock !== false ? 'In Stock' : 'Out of Stock'}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
 

@@ -21,7 +21,8 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const user = useStore((s) => s.user);
   const cart = useStore((s) => s.cart);
-  const orders = useStore((s) => s.orders);
+  const allOrders = useStore((s) => s.orders);
+  const orders = user?.id ? allOrders.filter((o) => o.userId === user.id) : [];
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const { canInstall, installApp } = usePWAInstall();
 
@@ -33,7 +34,7 @@ export default function Navbar() {
 
   return (
     <header
-      className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
+      className={`fixed top-0 inset-x-0 z-40 transition-all duration-300 ${
         scrolled
           ? 'bg-white/95 backdrop-blur-md shadow-sm border-b border-stone-200/70'
           : 'bg-white/80 backdrop-blur-sm'
