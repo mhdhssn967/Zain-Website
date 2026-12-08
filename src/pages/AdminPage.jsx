@@ -29,9 +29,10 @@ import {
 } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { collection, query, where, getDocs, doc, getDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, getDoc, setDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { auth, db, storage } from '../lib/firebase';
+import { getToken } from 'firebase/messaging';
+import { auth, db, storage, getMessagingIfSupported } from '../lib/firebase';
 import { compressToWebP } from '../lib/imageUtils';
 import { useStore, ORDER_STEPS } from '../store/useStore';
 import { CATEGORIES } from '../data/products';
@@ -123,20 +124,46 @@ export default function AdminPage() {
   );
   const prevOrderCountRef = useRef(null);
 
+  const registerFcmToken = async (uid) => {
+    try {
+      const messaging = await getMessagingIfSupported();
+      const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY;
+      if (!messaging || !vapidKey || !uid) return;
+      const reg = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+      const token = await getToken(messaging, {
+        vapidKey,
+        serviceWorkerRegistration: reg,
+      });
+      if (token) {
+        await setDoc(doc(db, 'admins', uid), { fcmToken: token }, { merge: true });
+      }
+    } catch (err) {
+      console.warn('FCM token registration skipped:', err.message);
+    }
+  };
+
   const requestNotifPermission = async () => {
     if (typeof Notification === 'undefined') return;
     const perm = await Notification.requestPermission();
     setNotifPermission(perm);
+    if (perm === 'granted' && adminUser?.uid) {
+      registerFcmToken(adminUser.uid);
+    }
   };
 
   useEffect(() => {
     if (!isAdminVerified || typeof Notification === 'undefined') return;
-    if (Notification.permission === 'default') {
+    if (Notification.permission === 'granted' && adminUser?.uid) {
+      registerFcmToken(adminUser.uid);
+    } else if (Notification.permission === 'default') {
       Notification.requestPermission().then((perm) => {
         setNotifPermission(perm);
+        if (perm === 'granted' && adminUser?.uid) {
+          registerFcmToken(adminUser.uid);
+        }
       });
     }
-  }, [isAdminVerified]);
+  }, [isAdminVerified, adminUser?.uid]);
 
   useEffect(() => {
     if (!isAdminVerified) return;
