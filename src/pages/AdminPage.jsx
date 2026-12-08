@@ -112,6 +112,7 @@ export default function AdminPage() {
   const orders = useStore((s) => s.orders);
   const subscribeOrders = useStore((s) => s.subscribeOrders);
   const setOrderStatus = useStore((s) => s.setOrderStatus);
+  const setOrderPaid = useStore((s) => s.setOrderPaid);
 
   const users = useStore((s) => s.users);
   const fetchUsers = useStore((s) => s.fetchUsers);
@@ -351,6 +352,44 @@ export default function AdminPage() {
 
   const handleOrderStatusChange = async (order, nextIndex) => {
     const nextStatus = ORDER_STEPS[nextIndex];
+    const isDelivering = nextIndex === ORDER_STEPS.length - 1;
+
+    if (isDelivering && !order.isPaid) {
+      const res = await Swal.fire({
+        title: 'Mark as Delivered & Paid?',
+        text: `Order ${order.id} is currently Unpaid. Has the Cash on Delivery payment (₹${order.totalAmount ?? 0}) been received?`,
+        icon: 'question',
+        showDenyButton: true,
+        showCancelButton: true,
+        confirmButtonColor: '#1E4D2B',
+        denyButtonColor: '#d97706',
+        cancelButtonColor: '#6b7280',
+        confirmButtonText: 'Yes, Mark Paid',
+        denyButtonText: 'Delivered (Unpaid)',
+      });
+      if (res.isConfirmed) {
+        await setOrderStatus(order.id, nextIndex);
+        await setOrderPaid(order.id, true);
+        Swal.fire({
+          icon: 'success',
+          title: 'Delivered & Paid',
+          text: `${order.id} is marked as Delivered and Paid.`,
+          confirmButtonColor: '#1E4D2B',
+          timer: 1800,
+        });
+      } else if (res.isDenied) {
+        await setOrderStatus(order.id, nextIndex);
+        Swal.fire({
+          icon: 'info',
+          title: 'Marked Delivered (Unpaid)',
+          text: `${order.id} is Delivered but still Unpaid.`,
+          confirmButtonColor: '#1E4D2B',
+          timer: 1800,
+        });
+      }
+      return;
+    }
+
     const res = await Swal.fire({
       title: 'Update Order Status?',
       text: `Change ${order.id} status to "${nextStatus}"?`,
@@ -368,6 +407,27 @@ export default function AdminPage() {
         text: `${order.id} is now ${nextStatus}.`,
         confirmButtonColor: '#1E4D2B',
         timer: 1800,
+      });
+    }
+  };
+
+  const handleMarkPaid = async (order) => {
+    const res = await Swal.fire({
+      title: 'Mark Order as Paid?',
+      text: `Confirm payment of ₹${order.totalAmount ?? 0} received for ${order.id}?`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: '#1E4D2B',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Yes, Mark Paid',
+    });
+    if (res.isConfirmed) {
+      await setOrderPaid(order.id, true);
+      Swal.fire({
+        icon: 'success',
+        title: 'Marked as Paid',
+        confirmButtonColor: '#1E4D2B',
+        timer: 1500,
       });
     }
   };
@@ -1090,20 +1150,151 @@ export default function AdminPage() {
                 <p className="text-stone-600 font-medium">No orders found.</p>
               </div>
             ) : (
-              <div className="space-y-4">
-                {filteredOrders.map((order) => (
+              <div className="space-y-8">
+                {/* New / Unconfirmed Orders Section */}
+                {filteredOrders.some((o) => o.statusIndex === 0) && (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
+                      <h2 className="text-base font-extrabold text-stone-900">
+                        New Orders (Unconfirmed)
+                      </h2>
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
+                        {filteredOrders.filter((o) => o.statusIndex === 0).length}
+                      </span>
+                    </div>
+                    <div className="space-y-4">
+                      {filteredOrders
+                        .filter((o) => o.statusIndex === 0)
+                        .map((order) => (
+                          <div
+                            key={order.id}
+                            className="bg-amber-50/40 rounded-3xl border-2 border-amber-300 shadow-sm p-5 sm:p-6"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-amber-200/60">
+                              <div>
+                                <div className="flex items-center gap-2.5 flex-wrap">
+                                  <span className="text-base font-extrabold text-stone-900">
+                                    {order.id}
+                                  </span>
+                                  <span className="px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-900 text-xs font-bold">
+                                    New • {order.status}
+                                  </span>
+                                  <span
+                                    className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                                      order.isPaid
+                                        ? 'bg-emerald-50 text-emerald-700'
+                                        : 'bg-red-50 text-red-600'
+                                    }`}
+                                  >
+                                    {order.isPaid ? 'Paid' : 'Unpaid'}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-stone-500 mt-1 flex items-center gap-1">
+                                  <Clock className="w-3.5 h-3.5" />
+                                  {new Date(order.createdAt).toLocaleString()}
+                                </p>
+                              </div>
+
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOrderStatusChange(order, 1)}
+                                  className="px-4 py-1.5 rounded-full bg-[#1E4D2B] text-white text-xs font-bold hover:bg-[#15381F] transition-colors shadow-sm"
+                                >
+                                  Confirm Order
+                                </button>
+                                <select
+                                  value={order.statusIndex}
+                                  onChange={(e) =>
+                                    handleOrderStatusChange(order, Number(e.target.value))
+                                  }
+                                  className="px-3 py-1.5 rounded-full border border-stone-200 text-xs font-bold text-[#1E4D2B] bg-white focus:outline-none focus:ring-2 focus:ring-[#1E4D2B]/20"
+                                >
+                                  {ORDER_STEPS.map((step, idx) => (
+                                    <option key={step} value={idx}>
+                                      {step}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            </div>
+
+                            <div className="pt-4 grid sm:grid-cols-12 gap-4">
+                              <div className="sm:col-span-7 space-y-2">
+                                {order.items.map((item) => (
+                                  <div
+                                    key={`${item.product.id}-${item.size}`}
+                                    className="flex items-center gap-3 text-sm"
+                                  >
+                                    <img
+                                      src={item.product.image}
+                                      alt={item.product.name}
+                                      className="w-10 h-10 rounded-lg object-cover shrink-0"
+                                    />
+                                    <div>
+                                      <p className="font-bold text-stone-900">
+                                        {item.product.name}
+                                      </p>
+                                      <p className="text-xs text-stone-500">
+                                        {item.size} × {item.quantity}
+                                      </p>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+
+                              <div className="sm:col-span-5 bg-white/80 rounded-2xl p-3.5 text-xs text-stone-600 space-y-1.5">
+                                <p className="font-bold text-stone-900 text-sm">
+                                  {order.customer?.name}
+                                </p>
+                                <p className="flex items-center gap-1.5">
+                                  <Phone className="w-3.5 h-3.5 text-[#1E4D2B]" />
+                                  {order.customer?.phone}
+                                </p>
+                                <p className="flex items-start gap-1.5">
+                                  <MapPin className="w-3.5 h-3.5 text-[#1E4D2B] shrink-0 mt-0.5" />
+                                  <span>{order.customer?.address}</span>
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Confirmed & Other Orders */}
+                {filteredOrders.some((o) => o.statusIndex > 0) && (
+                  <div className="space-y-4">
+                    <h2 className="text-base font-extrabold text-stone-900">
+                      Confirmed &amp; Processed Orders
+                    </h2>
+                    <div className="space-y-4">
+                      {filteredOrders
+                        .filter((o) => o.statusIndex > 0)
+                        .map((order) => (
                   <div
                     key={order.id}
                     className="bg-white rounded-3xl border border-stone-200/80 shadow-sm p-5 sm:p-6"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-stone-100">
                       <div>
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex items-center gap-2.5 flex-wrap">
                           <span className="text-base font-extrabold text-stone-900">
                             {order.id}
                           </span>
                           <span className="px-2.5 py-0.5 rounded-full bg-[#F2B705]/20 text-[#1E4D2B] text-xs font-bold">
                             {order.status}
+                          </span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                              order.isPaid
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : 'bg-red-50 text-red-600'
+                            }`}
+                          >
+                            {order.isPaid ? 'Paid' : 'Unpaid'}
                           </span>
                         </div>
                         <p className="text-xs text-stone-500 mt-1 flex items-center gap-1">
@@ -1112,7 +1303,16 @@ export default function AdminPage() {
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {!order.isPaid && (
+                          <button
+                            type="button"
+                            onClick={() => handleMarkPaid(order)}
+                            className="px-3 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors"
+                          >
+                            Mark Paid
+                          </button>
+                        )}
                         <label className="text-xs font-semibold text-stone-500">
                           Status:
                         </label>
@@ -1171,7 +1371,10 @@ export default function AdminPage() {
                       </div>
                     </div>
                   </div>
-                ))}
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

@@ -261,6 +261,7 @@ export const useStore = create(
           statusIndex: 0,
           status: ORDER_STEPS[0],
           paymentMethod: 'Cash on Delivery',
+          isPaid: false,
           totalAmount,
           items: cart,
           totalItems: cart.reduce((sum, item) => sum + item.quantity, 0),
@@ -301,6 +302,19 @@ export const useStore = create(
           });
         } catch (err) {
           console.warn('Firestore setOrderStatus skipped:', err.message);
+        }
+      },
+
+      setOrderPaid: async (orderId, isPaid) => {
+        set((state) => ({
+          orders: state.orders.map((order) =>
+            order.id === orderId ? { ...order, isPaid } : order
+          ),
+        }));
+        try {
+          await updateDoc(doc(db, 'orders', orderId), { isPaid });
+        } catch (err) {
+          console.warn('Firestore setOrderPaid skipped:', err.message);
         }
       },
 

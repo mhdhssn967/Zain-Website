@@ -133,7 +133,14 @@ export default function OrdersPage() {
                           ₹{order.totalAmount ?? 0}
                         </p>
                         <p className="text-[11px] font-semibold text-stone-500">
-                          {order.paymentMethod || 'Cash on Delivery'}
+                          {order.paymentMethod || 'Cash on Delivery'} •{' '}
+                          <span
+                            className={
+                              order.isPaid ? 'text-emerald-700 font-bold' : 'text-amber-700 font-bold'
+                            }
+                          >
+                            {order.isPaid ? 'Paid' : 'Unpaid'}
+                          </span>
                         </p>
                       </div>
                       {order.statusIndex < 3 && (
