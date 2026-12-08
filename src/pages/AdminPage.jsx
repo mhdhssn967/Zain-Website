@@ -147,10 +147,22 @@ export default function AdminPage() {
     if (orders.length > prevOrderCountRef.current) {
       const latest = orders[0];
       if (notifPermission === 'granted') {
-        new Notification(`New Order: ${latest.id}`, {
+        const title = `New Order: ${latest.id}`;
+        const options = {
           body: `${latest.customer?.name || 'Customer'} • ₹${latest.totalAmount ?? 0}`,
           icon: '/icon.webp',
-        });
+        };
+        try {
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.ready
+              .then((reg) => reg.showNotification(title, options))
+              .catch(() => {});
+          } else {
+            new Notification(title, options);
+          }
+        } catch {
+          // Ignore notification constructor errors on mobile browsers
+        }
       }
       Swal.fire({
         toast: true,
